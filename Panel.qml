@@ -253,10 +253,12 @@ Panel {
   }
 
   function close() {
+    // Release the full-screen KeyboardPanel input surface before optional
+    // cleanup so a host API or persistence error cannot leave it mapped.
+    root.controller.hide()
     setCenterHoverRevealSuppressed(false)
     root.persist()
     if (searchField.activeFocus) searchField.focus = false
-    root.controller.hide()
   }
 
   function toggle() {

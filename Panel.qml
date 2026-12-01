@@ -33,6 +33,9 @@ Panel {
   property string copyNotice: ""
   property string searchText: ""
   property string searchError: ""
+  // Set when data/bsb.json cannot be read or parsed. Without it a bad data file
+  // left the panel blank and every action a silent no-op.
+  property string bibleError: ""
   property string browseMode: "read" // read | books | chapters | settings | bookmarks
   property string browseTestament: "ot"
   property bool stateReady: false
@@ -456,7 +459,21 @@ Panel {
     path: Model.fileUrlToPath(Qt.resolvedUrl("data/bsb.json"))
     printErrors: false
     onLoaded: {
-      try { root.bible = JSON.parse(text()) } catch (e) { root.bible = null }
+      try {
+        root.bible = JSON.parse(text())
+        root.bibleError = ""
+      } catch (e) {
+        root.bible = null
+        root.bibleError = "Could not read the Bible data file."
+      }
+      stateFile.reload()
+    }
+    // A missing or unreadable data file used to leave the panel blank with no
+    // message and no state load, so every control looked broken. Report it and
+    // still load the saved place so the rest of the panel keeps working.
+    onLoadFailed: {
+      root.bible = null
+      root.bibleError = "Could not read the Bible data file."
       stateFile.reload()
     }
   }
@@ -793,6 +810,17 @@ Panel {
           color: root.bar ? root.bar.urgent : contentForeground
           font.family: contentFontFamily
           font.pixelSize: Style.font.caption
+        }
+
+        Text {
+          width: parent.width
+          visible: root.bibleError !== ""
+          textFormat: Text.PlainText
+          text: root.bibleError
+          color: root.bar ? root.bar.urgent : contentForeground
+          font.family: contentFontFamily
+          font.pixelSize: Style.font.caption
+          wrapMode: Text.WordWrap
         }
 
         ListView {

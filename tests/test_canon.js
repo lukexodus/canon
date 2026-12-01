@@ -346,5 +346,21 @@ ok("serializeState includes bookmarks array", (() => {
   return Array.isArray(parsed.bookmarks) && parsed.bookmarks.length === 1 && parsed.bookmarks[0].book === "John";
 })());
 
+// ── Data file failure handling (Panel.qml) ──────────────────────────────────
+const panelSrc = fs.readFileSync(path.join(__dirname, "..", "Panel.qml"), "utf8")
+
+const bibleFileBlock = panelSrc.slice(panelSrc.indexOf("id: bibleFile"),
+  panelSrc.indexOf("id: stateFile"))
+ok("bibleFile handles a failed data load",
+  bibleFileBlock.indexOf("onLoadFailed") !== -1)
+ok("a failed data load reports itself",
+  /bibleError\s*=\s*"Could not read the Bible data file\."/.test(panelSrc))
+ok("a failed data load still loads the saved place",
+  /onLoadFailed\s*:\s*\{[\s\S]{0,300}?stateFile\.reload\(\)/.test(panelSrc))
+ok("the message is actually rendered",
+  /visible:\s*root\.bibleError !== ""/.test(panelSrc))
+ok("a null bible renders nothing instead of throwing",
+  M.versesFor(null, "Genesis", 1).length === 0 && M.verseCount(null, "Genesis", 1) === 0)
+
 console.log(fail === 0 ? `\n${pass} passed` : `\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

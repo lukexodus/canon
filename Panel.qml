@@ -763,7 +763,7 @@ Panel {
 
               Text {
                 width: parent.width
-                visible: root.browseMode !== "read"
+                visible: root.browseMode !== "read" || root.translationOptions.length < 2
                 text: root.browseMode === "settings"
                   ? "Canon"
                   : (root.browseMode === "bookmarks"
@@ -778,9 +778,13 @@ Panel {
               // Translation picker (read mode). BSB is always present; extra
               // entries come from data/translations/index.json (Translations.js).
               Dropdown {
-                width: parent.width
-                visible: root.browseMode === "read"
+                // Compact centered chip: never spans the whole title column,
+                // and only appears when more than the built-in BSB exists.
+                width: Math.min(parent.width, implicitWidth)
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.browseMode === "read" && root.translationOptions.length > 1
                 showLabel: false
+                rowHeight: Style.space(22)
                 foreground: mutedForeground
                 fontFamily: contentFontFamily
                 options: root.translationOptions
@@ -825,7 +829,7 @@ Panel {
               implicitHeight: Style.space(28)
               horizontalPadding: 0
               verticalPadding: 0
-              iconText: "󰚌"
+              iconText: "󰃀"
               foreground: root.browseMode === "bookmarks" ? accentColor : mutedForeground
               tooltipText: "Bookmarks"
               onClicked: {

@@ -45,3 +45,59 @@ omarchy plugin remove andrewbacon.canon
 
 Reading position in `canon.json` is left in place. This plugin is not a clock
 clone; removing it does not touch `omarchy.clock`.
+
+---
+
+## Translations extension (this fork)
+
+Stock Canon reads the BSB from `data/bsb.json`. This fork adds a **modular
+translation extension**: additional translations live in `data/translations/`
+and are picked up at runtime without changing how the built-in BSB works.
+
+### Layout
+
+```
+Translations.js                  pure-JS registry (node-testable), imported by Panel.qml as `Trans`
+scripts/build-translations.py    converts c5-livestream SQLite verse DBs -> canon JSON
+data/translations/index.json     generated manifest: [{ code, name, file, license }]
+data/translations/<code>.json    generated canon-format Bible (same shape as data/bsb.json)
+tests/test_translations.js       node tests: node tests/test_translations.js
+```
+
+Only `Panel.qml` and `Model.js` carry small integration edits (a `bibles` map,
+a `translation` property persisted in the state file, a header dropdown, and
+two extra `FileView`s). All extension logic lives in the new files above, so
+merging upstream only has to reconcile those few lines.
+
+### Adding / refreshing translations
+
+Verse databases come from the c5-livestream project
+(`data/bible_<code>.db`, table `verses(book, book_norm, chapter, verse, text)`):
+
+```sh
+python3 scripts/build-translations.py                 # default: esv nasb nkjv amp
+python3 scripts/build-translations.py kjv web bnb     # any other bible_*.db
+python3 scripts/build-translations.py --src /path/to/data --out data/translations esv
+```
+
+The converter validates output against `Canon.js` (66 books, chapter counts,
+John 3:16) before writing. The panel reads only the selected translation's
+file, so extra translations don't slow startup. In read mode the header
+subtitle is a dropdown to switch translations.
+
+### Licensing
+
+`data/translations/` is **gitignored**: never commit verse text. Copyrighted
+translations (ESV/NASB/NKJV/AMP) are generated locally from licensed EPUBs and
+stay on this machine; public-domain ones (KJV/ASV/WEB/...) may be committed if
+desired. With no `data/translations/index.json` present, the panel behaves
+exactly like stock upstream (BSB only).
+
+### Behavior notes
+
+- BSB is always the first option and the fallback: if the saved/selected
+  translation is not installed, the reader falls back to BSB.
+- Omitted verses are stored as `null` in the verse arrays and render as
+  "Not included in this translation." (same as BSB handling in `Model.js`).
+- The selected translation is persisted in
+  `~/.local/state/omarchy/settings/canon.json` under `translation`.

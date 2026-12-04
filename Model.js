@@ -145,7 +145,9 @@ function parseState(json, bible) {
   var copyFormat = DEFAULT_COPY_FORMAT
   var fontSize = DEFAULT_FONT_SIZE
   var bookmarks = []
+  var translation = "BSB"
   if (data && typeof data === "object") {
+    if (typeof data.translation === "string" && data.translation) translation = data.translation
     if (typeof data.book === "string" && Canon.bookById(data.book)) book = data.book
     if (typeof data.chapter === "number" && Canon.isValidPlace(book, data.chapter, 1))
       chapter = data.chapter
@@ -184,14 +186,15 @@ function parseState(json, bible) {
     verse: verse,
     copyFormat: copyFormat,
     fontSize: fontSize,
-    bookmarks: bookmarks
+    bookmarks: bookmarks,
+    translation: translation
   }
 }
 
-function serializeState(book, chapter, verse, copyFormat, fontSize, bookmarks) {
+function serializeState(book, chapter, verse, copyFormat, fontSize, bookmarks, translation) {
   return JSON.stringify({
     version: STATE_VERSION,
-    translation: "BSB",
+    translation: (typeof translation === "string" && translation) ? translation : "BSB",
     book: book,
     chapter: chapter,
     verse: verse,

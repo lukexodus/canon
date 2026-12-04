@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Ui
 import "Canon.js" as Canon
 import "Model.js" as Model
+import "Translations.js" as Trans
 
 Panel {
   id: root
@@ -16,7 +17,16 @@ Panel {
   readonly property var barIdentity: hostWidget || root
   property var settings: null
 
-  property var bible: null
+  // bibles maps translation code -> parsed canon-format JSON. BSB is the
+  // built-in (data/bsb.json); data/translations/ (see Translations.js and
+  // scripts/build-translations.py) adds more. Falls back to BSB when the
+  // selected translation is not loaded.
+  property var bibles: ({})
+  property var translationIndex: []
+  property bool translationIndexReady: false
+  property string translation: Trans.BUILTIN_CODE
+  readonly property var bible: root.bibles[root.translation] || root.bibles[Trans.BUILTIN_CODE] || null
+  readonly property var translationOptions: Trans.optionsFor(root.translationIndex)
   property string book: Canon.DEFAULT_BOOK
   property int chapter: Canon.DEFAULT_CHAPTER
   property int verse: Canon.DEFAULT_VERSE
@@ -227,7 +237,7 @@ Panel {
     : Canon.formatRef(root.book, root.chapter, root.verse, true)
   readonly property string tooltipLabel: (root.hasMultiSelection
     ? Canon.formatRefList(root.book, root.chapter, root.selectedVerses, false)
-    : Canon.formatRef(root.book, root.chapter, root.verse, false)) + " · BSB"
+    : Canon.formatRef(root.book, root.chapter, root.verse, false)) + " · " + Trans.labelFor(root.translationIndex, root.translation)
   readonly property var otBooks: Canon.booksForTestament("ot")
   readonly property var ntBooks: Canon.booksForTestament("nt")
   readonly property var browseBooks: root.browseTestament === "nt" ? root.ntBooks : root.otBooks
@@ -284,7 +294,15 @@ Panel {
 
   function persist() {
     if (!root.stateReady) return
-    stateFile.setText(Model.serializeState(root.book, root.chapter, root.verse, root.copyFormat, root.fontSizeSetting, root.bookmarks))
+    stateFile.setText(Model.serializeState(root.book, root.chapter, root.verse, root.copyFormat, root.fontSizeSetting, root.bookmarks, root.translation))
+  }
+
+  // Reassign the whole map so bindings on root.bibles re-evaluate.
+  function registerBible(code, data) {
+    var m = {}
+    for (var k in root.bibles) m[k] = root.bibles[k]
+    m[code] = data
+    root.bibles = m
   }
 
   function applyPlace(bookId, chapter, verse, persistNow, endVerse, selectedVersesList) {
@@ -460,10 +478,9 @@ Panel {
     printErrors: false
     onLoaded: {
       try {
-        root.bible = JSON.parse(text())
+        root.registerBible(Trans.BUILTIN_CODE, JSON.parse(text()))
         root.bibleError = ""
       } catch (e) {
-        root.bible = null
         root.bibleError = "Could not read the Bible data file."
       }
       stateFile.reload()
@@ -472,9 +489,54 @@ Panel {
     // message and no state load, so every control looked broken. Report it and
     // still load the saved place so the rest of the panel keeps working.
     onLoadFailed: {
-      root.bible = null
       root.bibleError = "Could not read the Bible data file."
       stateFile.reload()
+    }
+  }
+
+  // Extension translations (data/translations/, see Translations.js). The
+  // index lists what is installed; only the selected translation's file is
+  // read, so the panel does not parse every translation at startup.
+  FileView {
+    id: translationsIndexFile
+    path: Model.fileUrlToPath(Qt.resolvedUrl("data/translations/index.json"))
+    printErrors: false
+    onLoaded: {
+      try {
+        root.translationIndex = Trans.parseIndex(text())
+      } catch (e) {
+        root.translationIndex = []
+      }
+      root.translationIndexReady = true
+      root.translation = Trans.sanitizeCode(root.translationIndex, root.translation)
+    }
+    onLoadFailed: {
+      root.translationIndex = []
+      root.translationIndexReady = true
+      root.translation = Trans.sanitizeCode(root.translationIndex, root.translation)
+    }
+  }
+
+  FileView {
+    id: translationFile
+    path: root.translation !== Trans.BUILTIN_CODE && Trans.hasCode(root.translationIndex, root.translation)
+      ? Model.fileUrlToPath(Qt.resolvedUrl("data/translations/" + Trans.fileFor(root.translationIndex, root.translation)))
+      : ""
+    printErrors: false
+    onLoaded: {
+      if (!path) return
+      var code = root.translation
+      if (root.bibles[code]) return // already parsed; path change just re-read the file
+      try {
+        root.registerBible(code, JSON.parse(text()))
+      } catch (e) {
+        root.translation = Trans.BUILTIN_CODE
+      }
+    }
+    onLoadFailed: {
+      // A listed translation whose file is missing/corrupt: fall back to BSB
+      // instead of showing a blank panel.
+      if (path) root.translation = Trans.BUILTIN_CODE
     }
   }
 
@@ -486,6 +548,11 @@ Panel {
     printErrors: false
     onLoaded: {
       var place = Model.parseState(text(), root.bible)
+      // If the translation index has not loaded yet, keep the saved code raw;
+      // translationsIndexFile reconciles it once it knows what is installed.
+      root.translation = root.translationIndexReady
+        ? Trans.sanitizeCode(root.translationIndex, place.translation)
+        : (place.translation || Trans.BUILTIN_CODE)
       if (root.settings && typeof root.settings.copyFormat === "string") {
         root.copyFormat = root.settings.copyFormat
       } else {
@@ -696,15 +763,32 @@ Panel {
 
               Text {
                 width: parent.width
+                visible: root.browseMode !== "read"
                 text: root.browseMode === "settings"
                   ? "Canon"
                   : (root.browseMode === "bookmarks"
                      ? (root.bookmarks && root.bookmarks.length > 0 ? root.bookmarks.length + " Saved" : "Saved Verses")
-                     : "BSB")
+                     : Trans.labelFor(root.translationIndex, root.translation))
                 color: mutedForeground
                 font.family: contentFontFamily
                 font.pixelSize: Style.font.caption
                 horizontalAlignment: Text.AlignHCenter
+              }
+
+              // Translation picker (read mode). BSB is always present; extra
+              // entries come from data/translations/index.json (Translations.js).
+              Dropdown {
+                width: parent.width
+                visible: root.browseMode === "read"
+                showLabel: false
+                foreground: mutedForeground
+                fontFamily: contentFontFamily
+                options: root.translationOptions
+                value: root.translation
+                onChanged: function(v) {
+                  root.translation = Trans.sanitizeCode(root.translationIndex, v)
+                  root.persist()
+                }
               }
             }
 

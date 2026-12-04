@@ -2,3 +2,6 @@
 *.swp
 .DS_Store
 /.qmlls.ini
+
+# Generated translation data (verse text must never be committed)
+/data/translations/

@@ -10,7 +10,7 @@ import "Model.js" as Model
 
 Panel {
   id: root
-  moduleName: "andrewbacon.canon"
+  moduleName: "andrewbacon.canon-bsb"
   manageIpc: false
 
   property var anchorItem: null

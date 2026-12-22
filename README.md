@@ -2,22 +2,22 @@
 
 Berean Standard Bible reader for the Omarchy bar. Offline, no audio.
 
-Plugin id: `andrewbacon.canon`.
+Plugin id: `andrewbacon.canon-bsb`.
 
 ## Install (this machine)
 
 The live copy is:
 
 ```sh
-omarchy plugin validate ~/.config/omarchy/plugins/andrewbacon.canon
-omarchy plugin enable andrewbacon.canon --section right
+omarchy plugin validate ~/.config/omarchy/plugins/andrewbacon.canon-bsb
+omarchy plugin enable andrewbacon.canon-bsb --section right
 ```
 
 From git later:
 
 ```sh
 omarchy plugin add https://github.com/RamenPacket84/canon.git --enable
-omarchy bar move andrewbacon.canon --section right
+omarchy bar move andrewbacon.canon-bsb --section right
 ```
 
 ## Usage
@@ -38,7 +38,7 @@ omarchy bar move andrewbacon.canon --section right
 ## Remove
 
 ```sh
-omarchy plugin remove andrewbacon.canon
+omarchy plugin remove andrewbacon.canon-bsb
 ```
 
 Reading position in `canon.json` is left in place. This plugin is not a clock

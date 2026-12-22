@@ -4,7 +4,7 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "andrewbacon.canon"
+  moduleName: "andrewbacon.canon-bsb"
 
   readonly property string barLabel: panelLoader.item && panelLoader.item.label
     ? panelLoader.item.label
@@ -68,7 +68,7 @@ BarWidget {
   }
 
   ShellIpc {
-    target: "andrewbacon.canon"
+    target: "andrewbacon.canon-bsb"
 
     function open(): void { root.open() }
     function close(): void { root.close() }

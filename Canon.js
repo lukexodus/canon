@@ -98,7 +98,7 @@ var ALIAS_EXTRAS = {
   "ps": "Psalms", "psa": "Psalms", "psalm": "Psalms", "pss": "Psalms",
   "prov": "Proverbs", "pro": "Proverbs", "prv": "Proverbs", "pr": "Proverbs",
   "eccl": "Ecclesiastes", "ecc": "Ecclesiastes", "ec": "Ecclesiastes", "qoh": "Ecclesiastes",
-  "song": "Song of Solomon", "sos": "Song of Solomon", "so": "Song of Solomon",
+  "song": "Song of Solomon", "songofsongs": "Song of Solomon", "sos": "Song of Solomon", "so": "Song of Solomon",
   "ss": "Song of Solomon", "canticle": "Song of Solomon", "canticles": "Song of Solomon",
   "isa": "Isaiah", "is": "Isaiah",
   "jer": "Jeremiah", "je": "Jeremiah",
@@ -210,30 +210,41 @@ function formatRef(bookId, chapter, verse, compact) {
   return name + " " + chapter + ":" + verse
 }
 
+function formatRange(bookId, chapter, startVerse, endVerse, compact) {
+  var base = formatRef(bookId, chapter, startVerse, compact)
+  if (!startVerse || !endVerse || endVerse <= startVerse) return base
+  return base + "-" + endVerse
+}
+
 function parseReference(input) {
   var raw = String(input || "").trim()
   if (!raw) return null
-  raw = _ordinalPrefix(raw).replace(/[.]+/g, " ")
-  var m = raw.match(/^(.+?)\s+(\d+)(?:\s*[:.]\s*(\d+))?$/)
+  raw = _ordinalPrefix(raw).replace(/([a-z])\.+/gi, "$1 ").replace(/\s+/g, " ").trim()
+  var m = raw.match(/^(.+?)\s+(\d+)(?:\s*[:.]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?$/)
   var bookPart = raw
   var chapter = 1
   var verse = 1
+  var endVerse = 1
   if (m) {
     bookPart = m[1]
     chapter = parseInt(m[2], 10)
     verse = m[3] ? parseInt(m[3], 10) : 1
+    endVerse = m[4] ? parseInt(m[4], 10) : verse
   } else {
-    var glued = raw.match(/^(.+?)(\d+)$/)
+    var glued = raw.match(/^(.+?)(\d+)(?:\s*[:.]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?$/)
     if (glued) {
       bookPart = glued[1]
       chapter = parseInt(glued[2], 10)
+      verse = glued[3] ? parseInt(glued[3], 10) : 1
+      endVerse = glued[4] ? parseInt(glued[4], 10) : verse
     }
   }
   _ensureIndexes()
   var id = _aliasMap[_collapse(bookPart)]
   if (!id) return null
   if (!isValidPlace(id, chapter, verse)) return null
-  return { book: id, chapter: chapter, verse: verse }
+  if (endVerse < verse || !isValidPlace(id, chapter, endVerse)) return null
+  return { book: id, chapter: chapter, verse: verse, endVerse: endVerse }
 }
 
 function bookSelectionPlace(bookId) {

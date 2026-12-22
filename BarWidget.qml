@@ -1,6 +1,4 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
@@ -11,7 +9,12 @@ BarWidget {
   readonly property string barLabel: panelLoader.item && panelLoader.item.label
     ? panelLoader.item.label
     : "Canon"
-  readonly property var verticalLines: root.vertical ? [root.barLabel] : []
+  readonly property var verticalLines: root.vertical
+    ? (panelLoader.item && panelLoader.item.verticalLabelLines
+      ? panelLoader.item.verticalLabelLines
+      : [root.barLabel])
+    : []
+  property real wheelAccumulator: 0
 
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
   readonly property bool popoutSwitchClosing: panelLoader.item ? panelLoader.item.popoutSwitchClosing === true : false
@@ -64,7 +67,7 @@ BarWidget {
     }
   }
 
-  IpcHandler {
+  ShellIpc {
     target: "andrewbacon.canon"
 
     function open(): void { root.open() }
@@ -85,6 +88,7 @@ BarWidget {
     horizontalMargin: 8.75
     verticalPadding: 8.75
     tooltipText: panelLoader.item ? panelLoader.item.tooltipLabel : "Canon"
+    pressFeedbackButtons: Qt.LeftButton
 
     onPressed: function(b) {
       if (b === Qt.LeftButton) root.togglePanel()
@@ -92,8 +96,9 @@ BarWidget {
 
     onWheelMoved: function(delta) {
       if (!panelLoader.item) return
-      if (delta > 0) panelLoader.item.stepChapter(-1)
-      else panelLoader.item.stepChapter(1)
+      var wheel = Util.wheelSteps(root.wheelAccumulator, delta)
+      root.wheelAccumulator = wheel.remainder
+      if (wheel.steps !== 0) panelLoader.item.stepChapter(-wheel.steps)
     }
 
     Column {

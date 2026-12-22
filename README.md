@@ -26,8 +26,9 @@ omarchy bar move andrewbacon.canon --section right
 - Scroll the chip to move to the previous or next chapter.
 - Press `/` (or click the search bar), type a reference (`jn 3:16`,
   `john 3:16-18`, `psalm 23`, `1 john 1`), and press Enter.
-- Navigate verses and chapters with `j`/`k`/`h`/`l` or arrow keys; press `y` or
-  right-click a verse (or highlighted range) to copy it with its reference.
+- Navigate verses and chapters with `j`/`k`/`h`/`l` or arrow keys; click the
+  copy button in the header, press `Ctrl+C` or `y`, or right-click a verse (or
+  highlighted range) to copy it with its reference.
 - Press `b` or click the book button to browse Old/New Testament and chapters
   with keyboard (`h`/`l` switches testaments, `j`/`k`/arrows move, Enter selects,
   Backspace goes back) or mouse.

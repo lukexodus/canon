@@ -374,14 +374,18 @@ Panel {
           searchField.forceActiveFocus()
           searchField.selectAll()
         } else if (t === "y" && root.browseMode === "read") {
-          root.copyVerse(root.verse)
+          root.copyVerse()
         } else if (t === "b" || t === "B") {
           root.toggleBooksBrowse()
         }
       }
       Keys.onPressed: function(event) {
-        if (!keyCatcher.blocked && event.key === Qt.Key_Backspace && root.browseMode !== "read") {
+        if (keyCatcher.blocked) return
+        if (event.key === Qt.Key_Backspace && root.browseMode !== "read") {
           root.stepBrowseBack()
+          event.accepted = true
+        } else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && root.browseMode === "read") {
+          root.copyVerse()
           event.accepted = true
         }
       }
@@ -444,6 +448,19 @@ Panel {
             tooltipText: strings.t("header.nextChapter")
             foreground: root.contentForeground
             onClicked: root.stepChapter(1)
+          }
+
+          Button {
+            visible: root.browseMode === "read"
+            enabled: !root.bibleLoadFailed && root.bible !== null
+            Layout.preferredWidth: Style.space(28)
+            Layout.preferredHeight: Style.space(28)
+            horizontalPadding: 0
+            verticalPadding: 0
+            iconText: root.copiedRef !== "" ? "󰄬" : "󰆏"
+            foreground: root.copiedRef !== "" ? root.accentColor : root.mutedForeground
+            tooltipText: strings.t("header.copyVerse")
+            onClicked: root.copyVerse()
           }
 
           Button {

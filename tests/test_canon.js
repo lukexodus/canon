@@ -155,6 +155,7 @@ const enStrings = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "i18n/en
 const requiredKeys = [
   "header.previousChapter",
   "header.nextChapter",
+  "header.copyVerse",
   "header.books",
   "search.placeholder",
   "search.invalidReference",

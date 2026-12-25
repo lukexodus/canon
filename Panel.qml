@@ -9,7 +9,7 @@ import "Translations.js" as Trans
 
 Panel {
   id: root
-  moduleName: "andrewbacon.canon"
+  moduleName: "andrewbacon.canon-bsb"
   manageIpc: false
 
   property var anchorItem: null

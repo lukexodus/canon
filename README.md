@@ -4,7 +4,7 @@ Berean Standard Bible (BSB) reader for the Omarchy bar. Offline, keyboard-driven
 
 ![Canon preview](preview.png)
 
-Plugin ID: `andrewbacon.canon`
+Plugin ID: `andrewbacon.canon-bsb`
 
 ## Install
 
@@ -15,7 +15,7 @@ omarchy plugin add https://github.com/RamenPacket84/canon.git --enable
 By default, Canon lands in the `right` bar section. To move it elsewhere:
 
 ```sh
-omarchy bar move andrewbacon.canon --section right
+omarchy bar move andrewbacon.canon-bsb --section right
 ```
 
 ## Usage
@@ -44,7 +44,7 @@ omarchy bar move andrewbacon.canon --section right
 ## Remove
 
 ```sh
-omarchy plugin remove andrewbacon.canon
+omarchy plugin remove andrewbacon.canon-bsb
 ```
 
 Reading position in `canon.json` is left in place. This plugin is not a clock

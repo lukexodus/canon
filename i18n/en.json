@@ -1,0 +1,14 @@
+{
+  "header.previousChapter": "Previous chapter",
+  "header.nextChapter": "Next chapter",
+  "header.copyVerse": "Copy verse (y / Ctrl+C)",
+  "header.books": "Books (b)",
+  "search.placeholder": "john 3:16",
+  "search.invalidReference": "Not a known reference",
+  "error.loadFailed": "Could not load BSB text.",
+  "status.copied": "Copied %1",
+  "browse.oldTestament": "Old Testament",
+  "browse.newTestament": "New Testament",
+  "browse.backToBooks": "Books",
+  "verse.omitted": "Not included in this translation."
+}

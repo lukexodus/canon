@@ -1,22 +1,20 @@
 # Canon
 
-Berean Standard Bible reader for the Omarchy bar. Offline, no audio.
+Berean Standard Bible (BSB) reader for the Omarchy bar. Offline, keyboard-driven, no audio.
 
-Plugin id: `andrewbacon.canon`.
+![Canon preview](preview.png)
 
-## Install (this machine)
+Plugin ID: `andrewbacon.canon`
 
-The live copy is:
-
-```sh
-omarchy plugin validate ~/.config/omarchy/plugins/andrewbacon.canon
-omarchy plugin enable andrewbacon.canon --section right
-```
-
-From git later:
+## Install
 
 ```sh
 omarchy plugin add https://github.com/RamenPacket84/canon.git --enable
+```
+
+By default, Canon lands in the `right` bar section. To move it elsewhere:
+
+```sh
 omarchy bar move andrewbacon.canon --section right
 ```
 
@@ -36,6 +34,12 @@ omarchy bar move andrewbacon.canon --section right
 - Use the settings button (`󰒓`) to choose your multi-verse copy format (**Numbered** `⁹ ... ¹⁰ ...`, **Paragraph**, or **Lines**).
 - Escape clears active selection or closes the panel. The reading position and copy settings are saved to
   `~/.local/state/omarchy/settings/canon.json`.
+
+## Requirements & Notes
+
+- **Omarchy:** 4.5+ (Qt 6.12).
+- **Offline:** The full BSB text is bundled locally in `data/bsb.json` (CC0 public domain; see [NOTICE.md](NOTICE.md)). No network requests are made at runtime.
+- **Clipboard:** Verse copy uses `wl-copy` (included with Omarchy / Wayland).
 
 ## Remove
 
@@ -101,3 +105,7 @@ exactly like stock upstream (BSB only).
   "Not included in this translation." (same as BSB handling in `Model.js`).
 - The selected translation is persisted in
   `~/.local/state/omarchy/settings/canon.json` under `translation`.
+
+## License
+
+Plugin code is MIT licensed ([LICENSE](LICENSE)). The Berean Standard Bible text is CC0 1.0 ([NOTICE.md](NOTICE.md)).

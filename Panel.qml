@@ -48,6 +48,9 @@ Panel {
   property string bibleError: ""
   property string browseMode: "read" // read | books | chapters | settings | bookmarks
   property string browseTestament: "ot"
+  // Keyboard cursor for the book/chapter browser (see moveBrowse()).
+  property int browseBookIndex: 0
+  property int browseChapterIndex: 0
   property bool stateReady: false
   property var bookmarks: []
   readonly property bool isCurrentBookmarked: root.bookmarks && root.bookmarks.length > 0 && Model.findBookmarkIndex(root.bookmarks, root.book, root.chapter, root.verse, root.selectedVerses) !== -1
@@ -235,6 +238,10 @@ Panel {
   readonly property string label: root.hasMultiSelection
     ? Canon.formatRefList(root.book, root.chapter, root.selectedVerses, true)
     : Canon.formatRef(root.book, root.chapter, root.verse, true)
+  readonly property var verticalLabelLines: [
+    root.currentBookInfo ? root.currentBookInfo.abbrev : root.book,
+    root.chapter + ":" + root.verse
+  ]
   readonly property string tooltipLabel: (root.hasMultiSelection
     ? Canon.formatRefList(root.book, root.chapter, root.selectedVerses, false)
     : Canon.formatRef(root.book, root.chapter, root.verse, false)) + " · " + Trans.labelFor(root.translationIndex, root.translation)
@@ -303,7 +310,27 @@ Panel {
     for (var k in root.bibles) m[k] = root.bibles[k]
     m[code] = data
     root.bibles = m
+    root.syncBibleCache()
   }
+
+  function biblePathFor(code) {
+    if (code === Trans.BUILTIN_CODE) return Model.fileUrlToPath(Qt.resolvedUrl("data/bsb.json"))
+    return Model.fileUrlToPath(Qt.resolvedUrl("data/translations/" + Trans.fileFor(root.translationIndex, code)))
+  }
+
+  // Model caches one bible with a book index so _chapterArray() does not rescan
+  // 66 books on every verse render. Point it at the translation on screen;
+  // root.bibles stays the source of truth for every loaded translation.
+  function syncBibleCache() {
+    var active = root.bibles[root.translation]
+    if (!active) {
+      Model.clearCachedBible()
+      return
+    }
+    Model.setCachedBible(root.biblePathFor(root.translation), active)
+  }
+
+  onTranslationChanged: root.syncBibleCache()
 
   function applyPlace(bookId, chapter, verse, persistNow, endVerse, selectedVersesList) {
     if (!Canon.isValidPlace(bookId, chapter, 1)) return false
@@ -454,22 +481,106 @@ Panel {
     onTriggered: root.copyNotice = ""
   }
 
-  function openBooks(testament) {
+  function bookIndexIn(list, bookId) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === bookId) return i
+    }
+    return 0
+  }
+
+  function openBooks(testament, focusBookId) {
     root.browseTestament = testament || root.browseTestament
+    root.browseBookIndex = root.bookIndexIn(root.browseBooks, focusBookId || root.book)
     root.browseMode = "books"
+    Qt.callLater(root.scrollBrowseView)
+  }
+
+  function setBrowseTestament(which) {
+    if (which !== "ot" && which !== "nt") return
+    root.browseTestament = which
+    root.browseBookIndex = Math.max(0, Math.min(root.browseBooks.length - 1,
+      root.bookIndexIn(root.browseBooks, root.book)))
+    Qt.callLater(root.scrollBrowseView)
   }
 
   function pickBook(id) {
+    var bookInfo = Canon.bookById(id)
     var place = Canon.bookSelectionPlace(id)
     if (!place) return
     root.book = place.book
     root.chapter = place.chapter
     root.verse = place.verse
+    // Nothing to choose from in a single-chapter book, so read it right away.
+    if (bookInfo && bookInfo.chapters === 1) {
+      root.applyPlace(place.book, 1, 1, true)
+      return
+    }
+    root.browseBookIndex = root.bookIndexIn(root.browseBooks, place.book)
+    root.browseChapterIndex = 0
     root.browseMode = "chapters"
+    Qt.callLater(root.scrollBrowseView)
   }
 
   function pickChapter(n) {
     root.applyPlace(root.book, n, 1, true)
+  }
+
+  function chapterGridColumns() {
+    if (!chaptersGrid || chaptersGrid.cellWidth <= 0) return 1
+    return Math.max(1, Math.floor(chaptersGrid.width / chaptersGrid.cellWidth))
+  }
+
+  function scrollBrowseView() {
+    if (root.browseMode === "books" && booksList && booksList.count > 0) {
+      booksList.positionViewAtIndex(
+        Math.max(0, Math.min(booksList.count - 1, root.browseBookIndex)), ListView.Contain)
+    } else if (root.browseMode === "chapters" && chaptersGrid && chaptersGrid.count > 0) {
+      chaptersGrid.positionViewAtIndex(
+        Math.max(0, Math.min(chaptersGrid.count - 1, root.browseChapterIndex)), GridView.Contain)
+    }
+  }
+
+  // Arrows move the browser cursor instead of paging through chapters: left and
+  // right switch testament in the book list and move by one cell in the grid.
+  function moveBrowse(dx, dy) {
+    if (root.browseMode === "books") {
+      if (dx < 0) root.setBrowseTestament("ot")
+      else if (dx > 0) root.setBrowseTestament("nt")
+      if (dy !== 0 && root.browseBooks.length > 0) {
+        root.browseBookIndex = Math.max(0, Math.min(root.browseBooks.length - 1, root.browseBookIndex + dy))
+        root.scrollBrowseView()
+      }
+      return
+    }
+    if (root.browseMode === "chapters" && root.chapterTotal > 0) {
+      var next = root.browseChapterIndex + dx + dy * root.chapterGridColumns()
+      root.browseChapterIndex = Math.max(0, Math.min(root.chapterTotal - 1, next))
+      root.scrollBrowseView()
+    }
+  }
+
+  function activateCurrent() {
+    if (root.browseMode === "books") {
+      var list = root.browseBooks
+      if (root.browseBookIndex >= 0 && root.browseBookIndex < list.length)
+        root.pickBook(list[root.browseBookIndex].id)
+    } else if (root.browseMode === "chapters") {
+      if (root.browseChapterIndex >= 0 && root.browseChapterIndex < root.chapterTotal)
+        root.pickChapter(root.browseChapterIndex + 1)
+    } else if (root.browseMode === "read") {
+      root.copySelection()
+      root.persist()
+    }
+  }
+
+  // Escape in the browser steps back one level (chapters -> books -> reading)
+  // instead of dropping straight to the reader.
+  function stepBrowseBack() {
+    if (root.browseMode === "chapters") {
+      root.openBooks(root.currentBookInfo && root.currentBookInfo.testament === "nt" ? "nt" : "ot", root.book)
+    } else if (root.browseMode === "books") {
+      root.browseMode = "read"
+    }
   }
 
   FileView {
@@ -653,6 +764,10 @@ Panel {
         }
       }
       onMoveRequested: function(dx, dy) {
+        if (root.browseMode === "books" || root.browseMode === "chapters") {
+          root.moveBrowse(dx, dy)
+          return
+        }
         if (dx !== 0) root.stepChapter(dx)
         if (dy < 0) {
           root.selectOnly(Math.max(1, root.verse - 1))
@@ -663,7 +778,9 @@ Panel {
         if (dy !== 0) root.scrollToVerse()
       }
       onCloseRequested: {
-        if (root.browseMode !== "read") {
+        if (root.browseMode === "books" || root.browseMode === "chapters") {
+          root.stepBrowseBack()
+        } else if (root.browseMode !== "read") {
           root.browseMode = "read"
         } else if (root.hasMultiSelection) {
           root.selectOnly(root.verse)
@@ -672,12 +789,7 @@ Panel {
         }
       }
       onTabRequested: function(direction) { root.switchPanel(direction) }
-      onActivateRequested: {
-        if (root.browseMode === "read") {
-          root.copySelection()
-          root.persist()
-        }
-      }
+      onActivateRequested: root.activateCurrent()
 
       Column {
         id: content
@@ -1103,7 +1215,7 @@ Panel {
               selected: root.browseTestament === "ot"
               bordered: true
               foreground: contentForeground
-              onClicked: root.browseTestament = "ot"
+              onClicked: root.setBrowseTestament("ot")
             }
 
             Button {
@@ -1112,11 +1224,12 @@ Panel {
               selected: root.browseTestament === "nt"
               bordered: true
               foreground: contentForeground
-              onClicked: root.browseTestament = "nt"
+              onClicked: root.setBrowseTestament("nt")
             }
           }
 
           ListView {
+            id: booksList
             width: parent.width
             height: parent.height - (root.browseMode === "books" ? Style.space(40) : 0)
             clip: true
@@ -1124,12 +1237,24 @@ Panel {
             model: root.browseBooks
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
+              id: bookRow
               required property var modelData
+              required property int index
               width: parent.width
               height: Style.space(28)
 
+              Rectangle {
+                anchors.fill: parent
+                radius: Style.space(4)
+                color: accentColor
+                opacity: 0.12
+                visible: bookRow.index === root.browseBookIndex
+              }
+
               Text {
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: Style.space(6)
                 text: modelData.name
                 color: modelData.id === root.book ? accentColor : contentForeground
                 font.family: contentFontFamily
@@ -1145,6 +1270,7 @@ Panel {
           }
 
           GridView {
+            id: chaptersGrid
             width: parent.width
             height: parent.height
             visible: root.browseMode === "chapters"
@@ -1156,6 +1282,14 @@ Panel {
               required property int index
               width: Style.space(36)
               height: Style.space(28)
+
+              Rectangle {
+                anchors.fill: parent
+                radius: Style.space(4)
+                color: accentColor
+                opacity: 0.12
+                visible: index === root.browseChapterIndex
+              }
 
               Text {
                 anchors.centerIn: parent

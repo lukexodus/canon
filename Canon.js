@@ -98,7 +98,7 @@ var ALIAS_EXTRAS = {
   "ps": "Psalms", "psa": "Psalms", "psalm": "Psalms", "pss": "Psalms",
   "prov": "Proverbs", "pro": "Proverbs", "prv": "Proverbs", "pr": "Proverbs",
   "eccl": "Ecclesiastes", "ecc": "Ecclesiastes", "ec": "Ecclesiastes", "qoh": "Ecclesiastes",
-  "song": "Song of Solomon", "sos": "Song of Solomon", "so": "Song of Solomon",
+  "song": "Song of Solomon", "songofsongs": "Song of Solomon", "sos": "Song of Solomon", "so": "Song of Solomon",
   "ss": "Song of Solomon", "canticle": "Song of Solomon", "canticles": "Song of Solomon",
   "isa": "Isaiah", "is": "Isaiah",
   "jer": "Jeremiah", "je": "Jeremiah",
@@ -257,16 +257,21 @@ function formatRefList(bookId, chapter, verseList, compact) {
   return name + " " + chapter + ":" + rangeStr
 }
 
+// Upstream v0.2.0 helper, used by Model.formatRangeCopy/formatVerseCopy.
+function formatRange(bookId, chapter, startVerse, endVerse, compact) {
+  var base = formatRef(bookId, chapter, startVerse, compact)
+  if (!startVerse || !endVerse || endVerse <= startVerse) return base
+  return base + "-" + endVerse
+}
+
 function parseReference(input) {
   var raw = String(input || "").trim()
   if (!raw) return null
-
   // Normalize en-dash (\u2013) and em-dash (\u2014) to standard hyphen
   raw = raw.replace(/[\u2013\u2014]/g, "-")
-  // Replace dots after letters (abbreviations like "Matt." or "1 Cor.") with space
-  raw = raw.replace(/([a-zA-Z])\./g, "$1 ")
   raw = _ordinalPrefix(raw)
-
+  // Replace dots after letters (abbreviations like "Matt." or "1 Cor.") with space
+  raw = raw.replace(/([a-z])\.+/gi, "$1 ").replace(/\s+/g, " ").trim()
   var bookPart = raw
   var chapter = 1
   var verse = 1

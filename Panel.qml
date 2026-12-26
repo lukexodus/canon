@@ -51,6 +51,9 @@ Panel {
   // Keyboard cursor for the book/chapter browser (see moveBrowse()).
   property int browseBookIndex: 0
   property int browseChapterIndex: 0
+  // Book being browsed. It stays out of root.book until a chapter is picked,
+  // so cancelling the browser does not move (or save) the reading position.
+  property string browseBook: ""
   property bool stateReady: false
   property var bookmarks: []
   readonly property bool isCurrentBookmarked: root.bookmarks && root.bookmarks.length > 0 && Model.findBookmarkIndex(root.bookmarks, root.book, root.chapter, root.verse, root.selectedVerses) !== -1
@@ -249,7 +252,10 @@ Panel {
   readonly property var ntBooks: Canon.booksForTestament("nt")
   readonly property var browseBooks: root.browseTestament === "nt" ? root.ntBooks : root.otBooks
   readonly property var currentBookInfo: Canon.bookById(root.book)
-  readonly property int chapterTotal: currentBookInfo ? currentBookInfo.chapters : 0
+  readonly property string activeBrowseBook: root.browseBook || root.book
+  readonly property var browseBookInfo: Canon.bookById(root.activeBrowseBook)
+  readonly property int browseChapterTotal: browseBookInfo ? browseBookInfo.chapters : 0
+  readonly property bool browsingCurrentBook: root.activeBrowseBook === root.book
   readonly property var nextChapterPlace: Canon.nextChapter(root.book, root.chapter)
   readonly property bool hasNextChapter: {
     if (!root.nextChapterPlace) return false
@@ -277,6 +283,8 @@ Panel {
     // cleanup so a host API or persistence error cannot leave it mapped.
     root.controller.hide()
     setCenterHoverRevealSuppressed(false)
+    root.browseMode = "read"
+    root.browseBook = ""
     root.persist()
     if (searchField.activeFocus) searchField.focus = false
   }
@@ -363,6 +371,7 @@ Panel {
     }
     root.searchError = ""
     root.browseMode = "read"
+    root.browseBook = ""
     if (!root._isNavigatingHistory) {
       root.pushHistory(root.book, root.chapter, root.verse, root.selectedVerses)
     }
@@ -489,6 +498,7 @@ Panel {
   }
 
   function openBooks(testament, focusBookId) {
+    root.browseBook = ""
     root.browseTestament = testament || root.browseTestament
     root.browseBookIndex = root.bookIndexIn(root.browseBooks, focusBookId || root.book)
     root.browseMode = "books"
@@ -505,24 +515,21 @@ Panel {
 
   function pickBook(id) {
     var bookInfo = Canon.bookById(id)
-    var place = Canon.bookSelectionPlace(id)
-    if (!place) return
-    root.book = place.book
-    root.chapter = place.chapter
-    root.verse = place.verse
+    if (!bookInfo) return
     // Nothing to choose from in a single-chapter book, so read it right away.
-    if (bookInfo && bookInfo.chapters === 1) {
-      root.applyPlace(place.book, 1, 1, true)
+    if (bookInfo.chapters === 1) {
+      root.applyPlace(bookInfo.id, 1, 1, true)
       return
     }
-    root.browseBookIndex = root.bookIndexIn(root.browseBooks, place.book)
-    root.browseChapterIndex = 0
+    root.browseBook = bookInfo.id
+    root.browseBookIndex = root.bookIndexIn(root.browseBooks, bookInfo.id)
+    root.browseChapterIndex = bookInfo.id === root.book ? Math.max(0, root.chapter - 1) : 0
     root.browseMode = "chapters"
     Qt.callLater(root.scrollBrowseView)
   }
 
   function pickChapter(n) {
-    root.applyPlace(root.book, n, 1, true)
+    root.applyPlace(root.activeBrowseBook, n, 1, true)
   }
 
   function chapterGridColumns() {
@@ -552,9 +559,9 @@ Panel {
       }
       return
     }
-    if (root.browseMode === "chapters" && root.chapterTotal > 0) {
+    if (root.browseMode === "chapters" && root.browseChapterTotal > 0) {
       var next = root.browseChapterIndex + dx + dy * root.chapterGridColumns()
-      root.browseChapterIndex = Math.max(0, Math.min(root.chapterTotal - 1, next))
+      root.browseChapterIndex = Math.max(0, Math.min(root.browseChapterTotal - 1, next))
       root.scrollBrowseView()
     }
   }
@@ -565,7 +572,7 @@ Panel {
       if (root.browseBookIndex >= 0 && root.browseBookIndex < list.length)
         root.pickBook(list[root.browseBookIndex].id)
     } else if (root.browseMode === "chapters") {
-      if (root.browseChapterIndex >= 0 && root.browseChapterIndex < root.chapterTotal)
+      if (root.browseChapterIndex >= 0 && root.browseChapterIndex < root.browseChapterTotal)
         root.pickChapter(root.browseChapterIndex + 1)
     } else if (root.browseMode === "read") {
       root.copySelection()
@@ -577,8 +584,9 @@ Panel {
   // instead of dropping straight to the reader.
   function stepBrowseBack() {
     if (root.browseMode === "chapters") {
-      root.openBooks(root.currentBookInfo && root.currentBookInfo.testament === "nt" ? "nt" : "ot", root.book)
+      root.openBooks(root.browseBookInfo && root.browseBookInfo.testament === "nt" ? "nt" : "ot", root.activeBrowseBook)
     } else if (root.browseMode === "books") {
+      root.browseBook = ""
       root.browseMode = "read"
     }
   }
@@ -864,7 +872,7 @@ Panel {
                   ? "Settings"
                   : (root.browseMode === "bookmarks"
                      ? "Bookmarks"
-                     : (root.browseMode === "books" ? "Select Book" : (root.browseMode === "chapters" ? root.book : Canon.formatRef(root.book, root.chapter, 0, false))))
+                     : (root.browseMode === "books" ? "Select Book" : (root.browseMode === "chapters" ? (root.browseBookInfo ? root.browseBookInfo.name : root.activeBrowseBook) : Canon.formatRef(root.book, root.chapter, 0, false))))
                 color: contentForeground
                 font.family: contentFontFamily
                 font.pixelSize: Style.font.subtitle
@@ -1277,7 +1285,7 @@ Panel {
             cellWidth: Style.space(40)
             cellHeight: Style.space(32)
             clip: true
-            model: root.chapterTotal
+            model: root.browseChapterTotal
             delegate: Item {
               required property int index
               width: Style.space(36)
@@ -1294,7 +1302,7 @@ Panel {
               Text {
                 anchors.centerIn: parent
                 text: index + 1
-                color: (index + 1) === root.chapter ? accentColor : contentForeground
+                color: root.browsingCurrentBook && (index + 1) === root.chapter ? accentColor : contentForeground
                 font.family: contentFontFamily
                 font.pixelSize: Style.font.bodySmall
               }

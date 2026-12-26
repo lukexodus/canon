@@ -40,6 +40,8 @@ omarchy bar move andrewbacon.canon-bsb --section right
 - **Omarchy:** 4.5+ (Qt 6.12).
 - **Offline:** The full BSB text is bundled locally in `data/bsb.json` (CC0 public domain; see [NOTICE.md](NOTICE.md)). No network requests are made at runtime.
 - **Clipboard:** Verse copy uses `wl-copy` (included with Omarchy / Wayland).
+- **Language:** the panel's own strings are English literals. `i18n/en.json` is
+  upstream's string catalogue, kept for future wiring; nothing reads it yet.
 
 ## Remove
 
@@ -109,3 +111,31 @@ exactly like stock upstream (BSB only).
 ## License
 
 Plugin code is MIT licensed ([LICENSE](LICENSE)). The Berean Standard Bible text is CC0 1.0 ([NOTICE.md](NOTICE.md)).
+
+## Development
+
+```sh
+npm test                 # all three suites (no dependencies)
+npm run check            # reload in the running shell and report QML errors
+```
+
+`scripts/check-qml.sh` is the only reliable QML check here: the system
+`qmllint`/`qmlformat` cannot parse the typed function declarations
+(`function open(): void`) that Omarchy plugins use and fail on untouched files
+too. The script touches the entry points, waits for the hot reload, and asks the
+running shell whether the plugin reports an error.
+
+## Fork divergences to keep on merge
+
+This fork deliberately differs from upstream in two parsing behaviours. Both are
+pinned by tests in `tests/test_canon.js`; upstream's opposite assertions are
+adapted rather than adopted:
+
+| Behaviour | This fork | Upstream |
+| --- | --- | --- |
+| Range past the last verse (`John 3:16-999`) | clamps to `John 3:16-36` | rejects the reference |
+| Reversed range (`John 3:18-16`) | normalises to `16-18` | rejects the reference |
+
+`Model.formatCopiedVerses` (copy formats, superscripts, multi-select) is this
+fork's copy pipeline; upstream's `formatVerseCopy`/`formatRangeCopy` were removed
+because nothing here used them.

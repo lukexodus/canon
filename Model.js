@@ -82,33 +82,6 @@ function verseCount(bible, bookId, chapter) {
   return ch ? ch.length : 0
 }
 
-function formatVerseCopy(bible, bookId, chapter, verse, omittedText) {
-  var ch = _chapterArray(bible, bookId, chapter)
-  if (!ch || typeof verse !== "number" || verse < 1 || verse > ch.length || Math.floor(verse) !== verse)
-    return null
-  var raw = typeof ch[verse - 1] === "string" ? ch[verse - 1].trim() : ""
-  var fallback = typeof omittedText === "string" && omittedText.length > 0 ? omittedText : OMITTED_VERSE_TEXT
-  var text = raw === "" ? fallback : raw
-  return Canon.formatRef(bookId, chapter, verse, false) + " — " + text
-}
-
-function formatRangeCopy(bible, bookId, chapter, startVerse, endVerse, omittedText) {
-  if (!endVerse || endVerse <= startVerse)
-    return formatVerseCopy(bible, bookId, chapter, startVerse, omittedText)
-  var ch = _chapterArray(bible, bookId, chapter)
-  if (!ch || typeof startVerse !== "number" || typeof endVerse !== "number"
-      || Math.floor(startVerse) !== startVerse || Math.floor(endVerse) !== endVerse
-      || startVerse < 1 || endVerse > ch.length || endVerse < startVerse)
-    return null
-  var fallback = typeof omittedText === "string" && omittedText.length > 0 ? omittedText : OMITTED_VERSE_TEXT
-  var parts = []
-  for (var v = startVerse; v <= endVerse; v++) {
-    var raw = typeof ch[v - 1] === "string" ? ch[v - 1].trim() : ""
-    parts.push(v + " " + (raw === "" ? fallback : raw))
-  }
-  return Canon.formatRange(bookId, chapter, startVerse, endVerse, false) + " — " + parts.join(" ")
-}
-
 function clampVerse(bible, bookId, chapter, verse) {
   var n = typeof verse === "number" && Math.floor(verse) === verse && verse >= 1 ? verse : 1
   if (!bible) return n

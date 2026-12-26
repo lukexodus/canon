@@ -1,0 +1,11 @@
+{
+  "name": "canon-omarchy-plugin",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Berean Standard Bible reader for the Omarchy bar (fork)",
+  "scripts": {
+    "test": "node tests/test_canon.js && node tests/test_translations.js && node tests/test_panel_browse.js",
+    "check": "bash scripts/check-qml.sh"
+  },
+  "license": "MIT"
+}

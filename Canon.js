@@ -257,13 +257,6 @@ function formatRefList(bookId, chapter, verseList, compact) {
   return name + " " + chapter + ":" + rangeStr
 }
 
-// Upstream v0.2.0 helper, used by Model.formatRangeCopy/formatVerseCopy.
-function formatRange(bookId, chapter, startVerse, endVerse, compact) {
-  var base = formatRef(bookId, chapter, startVerse, compact)
-  if (!startVerse || !endVerse || endVerse <= startVerse) return base
-  return base + "-" + endVerse
-}
-
 function parseReference(input) {
   var raw = String(input || "").trim()
   if (!raw) return null

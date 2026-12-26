@@ -60,7 +60,6 @@ ok("verse range", (() => {
 })());
 // Upstream rejects a reversed range; this fork normalises it instead, so the
 // expectation is covered by "parseReference reversed range normalized John 3:18-16".
-ok("formatRange single and multi", C.formatRange("John", 3, 16, 16, true) === "John 3:16" && C.formatRange("John", 3, 16, 18, false) === "John 3:16-18");
 ok("rev 22", C.parseReference("rev 22").book === "Revelation");
 ok("genesis 1 glued", C.parseReference("genesis1").chapter === 1);
 ok("invalid book", C.parseReference("zzz 99") === null);
@@ -396,13 +395,6 @@ ok("shared bible cache stores and indexes once", (() => {
   M.clearCachedBible();
   return miss === null && stored === bible && dup === bible && hit === bible && count === 176 && bad === null;
 })());
-ok("formatVerseCopy formats reference and text", (() => {
-  const s = M.formatVerseCopy(bible, "John", 3, 16);
-  return typeof s === "string" && s.startsWith("John 3:16 — ") && s.indexOf("God so loved the world") !== -1;
-})());
-ok("formatVerseCopy labels omitted verses", M.formatVerseCopy(bible, "John", 5, 4) === "John 5:4 — " + M.OMITTED_VERSE_TEXT);
-ok("formatVerseCopy uses custom omitted text", M.formatVerseCopy(bible, "John", 5, 4, "Omitted") === "John 5:4 — Omitted");
-ok("formatVerseCopy rejects invalid verse", M.formatVerseCopy(bible, "John", 3, 999) === null && M.formatVerseCopy(null, "John", 3, 16) === null);
 // Upstream rejects an out-of-bounds range end; this fork clamps it instead
 // (see "resolveReference clamps range exceeding chapter"), so the assertion
 // below follows the fork's behaviour.
@@ -412,27 +404,5 @@ ok("resolveReference accepts valid range and clamps out-of-bounds end", (() => {
   return okRange && okRange.verse === 16 && okRange.endVerse === 18
     && badRange && badRange.verse === 16 && badRange.endVerse === 36;
 })());
-ok("formatRangeCopy formats passage", (() => {
-  const s = M.formatRangeCopy(bible, "John", 3, 16, 17);
-  return typeof s === "string" && s.startsWith("John 3:16-17 — 16 ") && s.indexOf(" 17 ") !== -1;
-})());
-
-const enStrings = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "i18n/en.json"), "utf8"));
-const requiredKeys = [
-  "header.previousChapter",
-  "header.nextChapter",
-  "header.copyVerse",
-  "header.books",
-  "search.placeholder",
-  "search.invalidReference",
-  "error.loadFailed",
-  "status.copied",
-  "browse.oldTestament",
-  "browse.newTestament",
-  "browse.backToBooks",
-  "verse.omitted"
-];
-ok("i18n en catalog has all keys", requiredKeys.every((k) => typeof enStrings[k] === "string" && enStrings[k].length > 0));
-
 console.log(fail === 0 ? `\n${pass} passed` : `\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
